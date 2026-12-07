@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2.5次元俳優ジェネレーター</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: rgba(20, 26, 38, 0.88);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+    .ui-toggle-btn {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      transition: all 0.15s ease;
+    }
+    .ui-toggle-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: var(--accent);
+    }
+    .ui-panel {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      width: min(350px, calc(100vw - 32px));
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    body.ui-hidden .ui-panel,
+    body.ui-hidden .hint {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-6px);
+    }
+    .title-block h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .badge {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-top: 8px;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .control-header strong {
+      color: var(--text);
+      font-family: ui-monospace, monospace;
+    }
+    select {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+    select:focus {
+      border-color: var(--accent);
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    button {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+    button.active {
+      background: var(--accent);
+      color: #06101c;
+      border-color: var(--accent);
+    }
+    .file-upload-label {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 10px 12px;
+      background: var(--accent);
+      color: #06101c;
+      font-weight: 700;
+      font-size: 0.86rem;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      text-align: center;
+    }
+    .file-upload-label:hover {
+      background: var(--accent-hover);
+    }
+    input[type="file"] {
+      display: none;
+    }
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .hint {
+      position: fixed;
+      bottom: 14px;
+      right: 16px;
+      z-index: 10;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: rgba(11, 14, 20, 0.7);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <button id="toggleUiBtn" class="ui-toggle-btn" title="ショートカット: H">UIを隠す</button>
+
+  <aside class="ui-panel" id="uiPanel">
+    <div class="title-block">
+      <h1>2.5次元俳優ジェネレーター</h1>
+      <div class="badge" id="dimBadge">2.5次元</div>
+    </div>
+
+    <div class="control-group">
+      <label class="file-upload-label" for="imageInput">画像をアップロード</label>
+      <input type="file" id="imageInput" accept="image/*" />
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>3次元フラクタル図形</span>
+      </div>
+      <select id="shapeSelect">
+        <option value="checker4">チェッカー立方体（2.5次元）</option>
+        <option value="menger">メンガーのスポンジ（約2.727次元）</option>
+        <option value="jerusalem">エルサレム・キューブ（約2.529次元）</option>
+        <option value="mosely">モーズリー雪片（約2.631次元）</option>
+        <option value="greekcross3d">3次元ギリシャ十字フラクタル（約2.465次元）</option>
+        <option value="sierpinski3d">シェルピンスキー四面体（2次元）</option>
+        <option value="icosa3d">シェルピンスキー二十面体（約2.585次元）</option>
+        <option value="dodeca3d">シェルピンスキー十二面体（約2.329次元）</option>
+        <option value="pythagoras3d">3次元ピタゴラスの木（約2.5次元）</option>
+        <option value="hilbert3d">3次元ヒルベルト空間充填管（3次元・曲線1次元）</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <div class="control-header">
+        <span>反復回数 (n)</span>
+        <strong id="nLabel">n = 2</strong>
+      </div>
+      <div class="btn-row" id="nButtons">
+        <button data-n="0">0</button>
+        <button data-n="1">1</button>
+        <button data-n="2" class="active">2</button>
+        <button data-n="3">3</button>
+        <button data-n="4">4</button>
+      </div>
+    </div>
+
+    <div class="action-grid">
+      <button id="rotateBtn" class="active">自動回転: ON</button>
+      <button id="resetCamBtn">視点リセット</button>
+      <button id="exportBtn" style="grid-column: span 2;">PNG画像として保存</button>
+    </div>
+  </aside>
+
+  <div class="hint">ドラッグで回転 / ホイール・ピンチで拡大縮小 / [H] でUI切替</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- 1. シーン・カメラ・レンダラー初期化 ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0e14);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.01, 100);
+    camera.position.set(1.65, 1.35, 1.85);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 0.35;
+    controls.maxDistance = 8.0;
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.35);
+    scene.add(ambientLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.15);
+    dirLight1.position.set(3, 5, 4);
+    scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0xdbeafe, 0.55);
+    dirLight2.position.set(-4, -3, -2);
+    scene.add(dirLight2);
+
+    // --- 2. デフォルト画像 ---
+    function createDefaultTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#1e3a8a');
+      grad.addColorStop(0.5, '#0284c7');
+      grad.addColorStop(1, '#38bdf8');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, 205, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(size / 2, 195, 76, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.ellipse(size / 2, 420, 145, 125, 0, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('2.5D ACTOR', size / 2, 435);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      return tex;
+    }
+
+    let currentTexture = createDefaultTexture();
+    const material = new THREE.MeshStandardMaterial({
+      map: currentTexture,
+      roughness: 0.48,
+      metalness: 0.05
+    });
+
+    // --- 3. 3次元フラクタル図形の定義（n = 0..4） ---
+    const SHAPES = {
+      checker4: {
+        dimText: '2.5次元',
+        kind: 'voxel3d',
+        base: 4,
+        test: (dx, dy, dz) => ((dx + dy + dz) & 1) === 0
+      },
+      menger: {
+        dimText: '約2.727次元',
+        kind: 'voxel3d',
+        base: 3,
+        test: (dx, dy, dz) => ((dx === 1 ? 1 : 0) + (dy === 1 ? 1 : 0) + (dz === 1 ? 1 : 0)) <= 1
+      },
+      jerusalem: {
+        dimText: '約2.529次元',
+        kind: 'jerusalem3d'
+      },
+      mosely: {
+        dimText: '約2.631次元',
+        kind: 'voxel3d',
+        base: 3,
+        test: (dx, dy, dz) => {
+          const c = (dx === 1 ? 1 : 0) + (dy === 1 ? 1 : 0) + (dz === 1 ? 1 : 0);
+          return c !== 0 && c !== 3;
+        }
+      },
+      greekcross3d: {
+        dimText: '約2.465次元',
+        kind: 'greekcross3d'
+      },
+      sierpinski3d: {
+        dimText: '2次元',
+        kind: 'tetra3d'
+      },
+      icosa3d: {
+        dimText: '約2.585次元',
+        kind: 'icosa3d'
+      },
+      dodeca3d: {
+        dimText: '約2.329次元',
+        kind: 'dodeca3d'
+      },
+      pythagoras3d: {
+        dimText: '約2.5次元',
+        kind: 'pythagoras3d'
+      },
+      hilbert3d: {
+        dimText: '3次元（曲線 1次元）',
+        kind: 'hilbert3d'
+      }
+    };
+
+    function createBoxEmitter(positions, normals, uvs, indices) {
+      let vertexCount = 0;
+      function addQuad(v0, v1, v2, v3, norm, uv0, uv1, uv2, uv3) {
+        positions.push(
+          v0[0], v0[1], v0[2],
+          v1[0], v1[1], v1[2],
+          v2[0], v2[1], v2[2],
+          v3[0], v3[1], v3[2]
+        );
+        for (let i = 0; i < 4; i++) {
+          normals.push(norm[0], norm[1], norm[2]);
+        }
+        uvs.push(
+          uv0[0], uv0[1],
+          uv1[0], uv1[1],
+          uv2[0], uv2[1],
+          uv3[0], uv3[1]
+        );
+        indices.push(
+          vertexCount, vertexCount + 1, vertexCount + 2,
+          vertexCount, vertexCount + 2, vertexCount + 3
+        );
+        vertexCount += 4;
+      }
+
+      return function emitBox(x0, y0, z0, x1, y1, z1, mask = 63) {
+        const cx0 = x0 - 0.5, cx1 = x1 - 0.5;
+        const cy0 = y0 - 0.5, cy1 = y1 - 0.5;
+        const cz0 = z0 - 0.5, cz1 = z1 - 0.5;
+        if (mask & 1) {
+          addQuad([cx0, cy0, cz1], [cx1, cy0, cz1], [cx1, cy1, cz1], [cx0, cy1, cz1],
+            [0, 0, 1], [x0, y0], [x1, y0], [x1, y1], [x0, y1]);
+        }
+        if (mask & 2) {
+          addQuad([cx1, cy0, cz0], [cx0, cy0, cz0], [cx0, cy1, cz0], [cx1, cy1, cz0],
+            [0, 0, -1], [1 - x1, y0], [1 - x0, y0], [1 - x0, y1], [1 - x1, y1]);
+        }
+        if (mask & 4) {
+          addQuad([cx1, cy0, cz1], [cx1, cy0, cz0], [cx1, cy1, cz0], [cx1, cy1, cz1],
+            [1, 0, 0], [1 - z1, y0], [1 - z0, y0], [1 - z0, y1], [1 - z1, y1]);
+        }
+        if (mask & 8) {
+          addQuad([cx0, cy0, cz0], [cx0, cy0, cz1], [cx0, cy1, cz1], [cx0, cy1, cz0],
+            [-1, 0, 0], [z0, y0], [z1, y0], [z1, y1], [z0, y1]);
+        }
+        if (mask & 16) {
+          addQuad([cx0, cy1, cz1], [cx1, cy1, cz1], [cx1, cy1, cz0], [cx0, cy1, cz0],
+            [0, 1, 0], [x0, 1 - z1], [x1, 1 - z1], [x1, 1 - z0], [x0, 1 - z0]);
+        }
+        if (mask & 32) {
+          addQuad([cx0, cy0, cz0], [cx1, cy0, cz0], [cx1, cy0, cz1], [cx0, cy0, cz1],
+            [0, -1, 0], [x0, z0], [x1, z0], [x1, z1], [x0, z1]);
+        }
+      };
+    }
+
+    // 1) ボクセル系3Dフラクタル（チェッカー立方体・メンガー・モーズリー）
+    function buildVoxelFractalGeometry(shapeCfg, n) {
+      const base = shapeCfg.base;
+      const G = Math.pow(base, n);
+      const step = 1.0 / G;
+
+      const grid = new Uint8Array(G * G * G);
+      const idxOf = (x, y, z) => (x * G + y) * G + z;
+
+      function fillRecursive(ox, oy, oz, size, depth) {
+        if (depth === 0) {
+          grid[idxOf(ox, oy, oz)] = 1;
+          return;
+        }
+        const sub = (size / base) | 0;
+        for (let dx = 0; dx < base; dx++) {
+          for (let dy = 0; dy < base; dy++) {
+            for (let dz = 0; dz < base; dz++) {
+              if (shapeCfg.test(dx, dy, dz)) {
+                fillRecursive(ox + dx * sub, oy + dy * sub, oz + dz * sub, sub, depth - 1);
+              }
+            }
+          }
+        }
+      }
+      fillRecursive(0, 0, 0, G, n);
+
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+      const emitBox = createBoxEmitter(positions, normals, uvs, indices);
+
+      for (let ix = 0; ix < G; ix++) {
+        const x0 = ix * step, x1 = (ix + 1) * step;
+        const baseX = ix * G * G;
+        for (let iy = 0; iy < G; iy++) {
+          const y0 = iy * step, y1 = (iy + 1) * step;
+          const baseXY = baseX + iy * G;
+          for (let iz = 0; iz < G; iz++) {
+            if (!grid[baseXY + iz]) continue;
+            const z0 = iz * step, z1 = (iz + 1) * step;
+            let mask = 0;
+            if (iz === G - 1 || !grid[baseXY + iz + 1]) mask |= 1;
+            if (iz === 0 || !grid[baseXY + iz - 1]) mask |= 2;
+            if (ix === G - 1 || !grid[baseXY + G * G + iz]) mask |= 4;
+            if (ix === 0 || !grid[baseXY - G * G + iz]) mask |= 8;
+            if (iy === G - 1 || !grid[baseXY + G + iz]) mask |= 16;
+            if (iy === 0 || !grid[baseXY - G + iz]) mask |= 32;
+            if (mask) emitBox(x0, y0, z0, x1, y1, z1, mask);
+          }
+        }
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.setIndex(indices);
+      geom.computeBoundingSphere();
+      return geom;
+    }
+
+    // 2) エルサレム・キューブ
+    function buildJerusalemGeometry(n) {
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+      const emitBox = createBoxEmitter(positions, normals, uvs, indices);
+
+      const r = Math.SQRT2 - 1;
+      const r2 = r * r;
+
+      function subdivide(x0, y0, z0, size, depth) {
+        if (depth === 0) {
+          emitBox(x0, y0, z0, x0 + size, y0 + size, z0 + size, 63);
+          return;
+        }
+        const sA = size * r;
+        const sB = size * r2;
+        const coords = [0, sA, sA + sB];
+        const spans = [sA, sB, sA];
+
+        for (let ix = 0; ix < 3; ix++) {
+          for (let iy = 0; iy < 3; iy++) {
+            for (let iz = 0; iz < 3; iz++) {
+              const mids = (ix === 1 ? 1 : 0) + (iy === 1 ? 1 : 0) + (iz === 1 ? 1 : 0);
+              if (mids === 0) {
+                subdivide(x0 + coords[ix], y0 + coords[iy], z0 + coords[iz], spans[ix], depth - 1);
+              } else if (mids === 1) {
+                if (n < 4 || depth >= 2) {
+                  subdivide(x0 + coords[ix], y0 + coords[iy], z0 + coords[iz], spans[ix], Math.max(0, depth - 2));
+                }
+              }
+            }
+          }
+        }
+      }
+      subdivide(0, 0, 0, 1, n);
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.setIndex(indices);
+      geom.computeBoundingSphere();
+      return geom;
+    }
+
+    // 3) 3次元ギリシャ十字フラクタル
+    function buildGreekCross3DGeometry(n) {
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+      const emitBox = createBoxEmitter(positions, normals, uvs, indices);
+
+      function subdivide(cx, cy, cz, halfSize, depth) {
+        if (depth === 0) {
+          emitBox(
+            cx - halfSize, cy - halfSize, cz - halfSize,
+            cx + halfSize, cy + halfSize, cz + halfSize,
+            63
+          );
+          return;
+        }
+        const h = halfSize * 0.5;
+        const offsets = [
+          [0, 0, 0],
+          [ h, 0, 0], [-h, 0, 0],
+          [0,  h, 0], [0, -h, 0],
+          [0, 0,  h], [0, 0, -h]
+        ];
+        for (const [ox, oy, oz] of offsets) {
+          subdivide(cx + ox, cy + oy, cz + oz, h, depth - 1);
+        }
+      }
+      subdivide(0.5, 0.5, 0.5, 0.5, n);
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.setIndex(indices);
+      geom.computeBoundingSphere();
+      return geom;
+    }
+
+    // 4) 3次元シェルピンスキー四面体
+    function buildSierpinski3DGeometry(n) {
+      const s = 0.62;
+      const V0 = [ s,  s,  s];
+      const V1 = [ s, -s, -s];
+      const V2 = [-s,  s, -s];
+      const V3 = [-s, -s,  s];
+
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+
+      const faceUVs = [
+        [[0.5, 0.96], [0.04, 0.12], [0.96, 0.12]],
+        [[0.5, 0.96], [0.04, 0.12], [0.96, 0.12]],
+        [[0.5, 0.96], [0.04, 0.12], [0.96, 0.12]],
+        [[0.5, 0.96], [0.04, 0.12], [0.96, 0.12]]
+      ];
+
+      function mid(a, b) {
+        return [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5];
+      }
+      function midUV(a, b) {
+        return [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+      }
+
+      function emitTri(p0, p1, p2, uv0, uv1, uv2) {
+        const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+        const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        positions.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+        normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+        uvs.push(uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1]);
+      }
+
+      function subdivide(a, b, c, d, uva, uvb, uvc, uvd, depth) {
+        if (depth === 0) {
+          const cx = (a[0] + b[0] + c[0] + d[0]) * 0.25;
+          const cy = (a[1] + b[1] + c[1] + d[1]) * 0.25;
+          const cz = (a[2] + b[2] + c[2] + d[2]) * 0.25;
+
+          const faces = [
+            [a, c, b, uva[0], uvc[0], uvb[0]],
+            [a, b, d, uva[1], uvb[1], uvd[1]],
+            [a, d, c, uva[2], uvd[2], uvc[2]],
+            [b, c, d, uvb[3], uvc[3], uvd[3]]
+          ];
+
+          for (const [p0, p1, p2, t0, t1, t2] of faces) {
+            const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+            const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+            const nx = uy * vz - uz * vy;
+            const ny = uz * vx - ux * vz;
+            const nz = ux * vy - uy * vx;
+            const dot = nx * (p0[0] - cx) + ny * (p0[1] - cy) + nz * (p0[2] - cz);
+            if (dot >= 0) {
+              emitTri(p0, p1, p2, t0, t1, t2);
+            } else {
+              emitTri(p0, p2, p1, t0, t2, t1);
+            }
+          }
+          return;
+        }
+
+        const ab = mid(a, b), ac = mid(a, c), ad = mid(a, d);
+        const bc = mid(b, c), bd = mid(b, d), cd = mid(c, d);
+
+        const uvab = [0,1,2,3].map(i => midUV(uva[i], uvb[i]));
+        const uvac = [0,1,2,3].map(i => midUV(uva[i], uvc[i]));
+        const uvad = [0,1,2,3].map(i => midUV(uva[i], uvd[i]));
+        const uvbc = [0,1,2,3].map(i => midUV(uvb[i], uvc[i]));
+        const uvbd = [0,1,2,3].map(i => midUV(uvb[i], uvd[i]));
+        const uvcd = [0,1,2,3].map(i => midUV(uvc[i], uvd[i]));
+
+        subdivide(a, ab, ac, ad, uva, uvab, uvac, uvad, depth - 1);
+        subdivide(ab, b, bc, bd, uvab, uvb, uvbc, uvbd, depth - 1);
+        subdivide(ac, bc, c, cd, uvac, uvbc, uvc, uvcd, depth - 1);
+        subdivide(ad, bd, cd, d, uvad, uvbd, uvcd, uvd, depth - 1);
+      }
+
+      const initUVa = [faceUVs[0][0], faceUVs[1][0], faceUVs[2][0], [0.5, 0.5]];
+      const initUVb = [faceUVs[0][2], faceUVs[1][1], [0.5, 0.5],   faceUVs[3][0]];
+      const initUVc = [faceUVs[0][1], [0.5, 0.5],   faceUVs[2][2], faceUVs[3][1]];
+      const initUVd = [[0.5, 0.5],   faceUVs[1][2], faceUVs[2][1], faceUVs[3][2]];
+
+      subdivide(V0, V1, V2, V3, initUVa, initUVb, initUVc, initUVd, n);
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.computeBoundingSphere();
+      return geom;
+    }
+
+    // 5) 3次元シェルピンスキー二十面体
+    function buildIcosa3DGeometry(n) {
+      const phi = (1 + Math.sqrt(5)) / 2;
+      const normScale = 0.85 / Math.hypot(1, phi);
+      const baseVerts = [
+        [-1,  phi, 0], [ 1,  phi, 0], [-1, -phi, 0], [ 1, -phi, 0],
+        [0, -1,  phi], [0,  1,  phi], [0, -1, -phi], [0,  1, -phi],
+        [ phi, 0, -1], [ phi, 0,  1], [-phi, 0, -1], [-phi, 0,  1]
+      ].map(v => [v[0] * normScale, v[1] * normScale, v[2] * normScale]);
+
+      const faces = [
+        [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+        [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+        [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+        [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]
+      ];
+
+      const ratio = 1 / (1 + phi);
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+
+      function projectBoxUV(p, normal) {
+        const ax = Math.abs(normal[0]), ay = Math.abs(normal[1]), az = Math.abs(normal[2]);
+        const inv = 1 / 1.55;
+        if (az >= ax && az >= ay) {
+          const u = (normal[2] >= 0 ? p[0] : -p[0]) * inv + 0.5;
+          const v = p[1] * inv + 0.5;
+          return [Math.max(0.01, Math.min(0.99, u)), Math.max(0.01, Math.min(0.99, v))];
+        } else if (ax >= ay && ax >= az) {
+          const u = (normal[0] >= 0 ? -p[2] : p[2]) * inv + 0.5;
+          const v = p[1] * inv + 0.5;
+          return [Math.max(0.01, Math.min(0.99, u)), Math.max(0.01, Math.min(0.99, v))];
+        } else {
+          const u = p[0] * inv + 0.5;
+          const v = (normal[1] >= 0 ? -p[2] : p[2]) * inv + 0.5;
+          return [Math.max(0.01, Math.min(0.99, u)), Math.max(0.01, Math.min(0.99, v))];
+        }
+      }
+
+      function emitIcosa(cx, cy, cz, scale) {
+        for (const [i0, i1, i2] of faces) {
+          const v0 = baseVerts[i0], v1 = baseVerts[i1], v2 = baseVerts[i2];
+          const p0 = [cx + v0[0] * scale, cy + v0[1] * scale, cz + v0[2] * scale];
+          const p1 = [cx + v1[0] * scale, cy + v1[1] * scale, cz + v1[2] * scale];
+          const p2 = [cx + v2[0] * scale, cy + v2[1] * scale, cz + v2[2] * scale];
+
+          const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+          const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+          let nx = uy * vz - uz * vy;
+          let ny = uz * vx - ux * vz;
+          let nz = ux * vy - uy * vx;
+          const len = Math.hypot(nx, ny, nz) || 1;
+          nx /= len; ny /= len; nz /= len;
+
+          const norm = [nx, ny, nz];
+          const uv0 = projectBoxUV(p0, norm);
+          const uv1 = projectBoxUV(p1, norm);
+          const uv2 = projectBoxUV(p2, norm);
+
+          positions.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+          normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+          uvs.push(uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1]);
+        }
+      }
+
+      function subdivideIcosa(cx, cy, cz, scale, depth) {
+        if (depth === 0) {
+          emitIcosa(cx, cy, cz, scale);
+          return;
+        }
+        const childScale = scale * ratio;
+        const shift = scale * (1 - ratio);
+        for (let i = 0; i < 12; i++) {
+          const v = baseVerts[i];
+          subdivideIcosa(
+            cx + v[0] * shift,
+            cy + v[1] * shift,
+            cz + v[2] * shift,
+            childScale,
+            depth - 1
+          );
+        }
+      }
+
+      subdivideIcosa(0, 0, 0, 1.0, n);
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.computeBoundingSphere();
+      return geom;
+    }
+
+    // 6) 3次元シェルピンスキー十二面体
+    function buildDodeca3DGeometry(n) {
+      const phi = (1 + Math.sqrt(5)) / 2;
+      const invPhi = 1 / phi;
+      const normScale = 0.85 / Math.sqrt(3);
+
+      const rawVerts = [];
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+          for (const sz of [-1, 1]) {
+            rawVerts.push([sx, sy, sz]);
+          }
+        }
+      }
+      for (const s1 of [-1, 1]) {
+        for (const s2 of [-1, 1]) {
+          rawVerts.push([0, s1 * phi, s2 * invPhi]);
+          rawVerts.push([s1 * invPhi, 0, s2 * phi]);
+          rawVerts.push([s1 * phi, s2 * invPhi, 0]);
+        }
+      }
+      const baseVerts = rawVerts.map(v => [v[0] * normScale, v[1] * normScale, v[2] * normScale]);
+
+      const tempDodeca = new THREE.DodecahedronGeometry(0.85, 0);
+      const posAttr = tempDodeca.attributes.position;
+      const triCount = posAttr.count / 3;
+      const templateTris = [];
+      for (let i = 0; i < triCount; i++) {
+        templateTris.push([
+          [posAttr.getX(i * 3),     posAttr.getY(i * 3),     posAttr.getZ(i * 3)],
+          [posAttr.getX(i * 3 + 1), posAttr.getY(i * 3 + 1), posAttr.getZ(i * 3 + 1)],
+          [posAttr.getX(i * 3 + 2), posAttr.getY(i * 3 + 2), posAttr.getZ(i * 3 + 2)]
+        ]);
+      }
+      tempDodeca.dispose();
+
+      const ratio = 1 / (2 + phi);
+      const effN = Math.min(n, 3);
+
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+
+      function projectBoxUV(p, normal) {
+        const ax = Math.abs(normal[0]), ay = Math.abs(normal[1]), az = Math.abs(normal[2]);
+        const inv = 1 / 1.55;
+        if (az >= ax && az >= ay) {
+          const u = (normal[2] >= 0 ? p[0] : -p[0]) * inv + 0.5;
+          const v = p[1] * inv + 0.5;
+          return [Math.max(0.01, Math.min(0.99, u)), Math.max(0.01, Math.min(0.99, v))];
+        } else if (ax >= ay && ax >= az) {
+          const u = (normal[0] >= 0 ? -p[2] : p[2]) * inv + 0.5;
+          const v = p[1] * inv + 0.5;
+          return [Math.max(0.01, Math.min(0.99, u)), Math.max(0.01, Math.min(0.99, v))];
+        } else {
+          const u = p[0] * inv + 0.5;
+          const v = (normal[1] >= 0 ? -p[2] : p[2]) * inv + 0.5;
+          return [Math.max(0.01, Math.min(0.99, u)), Math.max(0.01, Math.min(0.99, v))];
+        }
+      }
+
+      function emitDodeca(cx, cy, cz, scale) {
+        for (const [v0, v1, v2] of templateTris) {
+          const p0 = [cx + v0[0] * scale, cy + v0[1] * scale, cz + v0[2] * scale];
+          const p1 = [cx + v1[0] * scale, cy + v1[1] * scale, cz + v1[2] * scale];
+          const p2 = [cx + v2[0] * scale, cy + v2[1] * scale, cz + v2[2] * scale];
+
+          const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+          const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+          let nx = uy * vz - uz * vy;
+          let ny = uz * vx - ux * vz;
+          let nz = ux * vy - uy * vx;
+          const len = Math.hypot(nx, ny, nz) || 1;
+          nx /= len; ny /= len; nz /= len;
+
+          const norm = [nx, ny, nz];
+          const uv0 = projectBoxUV(p0, norm);
+          const uv1 = projectBoxUV(p1, norm);
+          const uv2 = projectBoxUV(p2, norm);
+
+          positions.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+          normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+          uvs.push(uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1]);
+        }
+      }
+
+      function subdivideDodeca(cx, cy, cz, scale, depth) {
+        if (depth === 0) {
+          emitDodeca(cx, cy, cz, scale);
+          return;
+        }
+        const childScale = scale * ratio;
+        const shift = scale * (1 - ratio);
+        for (let i = 0; i < 20; i++) {
+          const v = baseVerts[i];
+          subdivideDodeca(
+            cx + v[0] * shift,
+            cy + v[1] * shift,
+            cz + v[2] * shift,
+            childScale,
+            depth - 1
+          );
+        }
+      }
+
+      subdivideDodeca(0, 0, 0, 1.0, effN);
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.computeBoundingSphere();
+      return geom;
+    }
+
+    // 7) 3次元ピタゴラスの木
+    function buildPythagoras3DGeometry(n) {
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+      let vertexCount = 0;
+
+      const unitBox = new THREE.BoxGeometry(1, 1, 1);
+      const bPos = unitBox.attributes.position;
+      const bNorm = unitBox.attributes.normal;
+      const bIdx = unitBox.index;
+
+      function projectTreeUV(p, norm) {
+        const ax = Math.abs(norm.x), ay = Math.abs(norm.y), az = Math.abs(norm.z);
+        const u = ((az >= ax && az >= ay) ? p.x : (ax >= ay ? -p.z : p.x)) / 1.5 + 0.5;
+        const v = (ay > ax && ay > az ? -p.z : p.y) / 1.5 + 0.42;
+        return [Math.max(0.01, Math.min(0.99, u)), Math.max(0.01, Math.min(0.99, v))];
+      }
+
+      const vTmp = new THREE.Vector3();
+      const nTmp = new THREE.Vector3();
+      const normalMat = new THREE.Matrix3();
+
+      function emitTransformedBox(mat) {
+        normalMat.getNormalMatrix(mat);
+        const startV = vertexCount;
+        for (let i = 0; i < bPos.count; i++) {
+          vTmp.fromBufferAttribute(bPos, i).applyMatrix4(mat);
+          nTmp.fromBufferAttribute(bNorm, i).applyMatrix3(normalMat).normalize();
+          const [u, v] = projectTreeUV(vTmp, nTmp);
+          positions.push(vTmp.x, vTmp.y, vTmp.z);
+          normals.push(nTmp.x, nTmp.y, nTmp.z);
+          uvs.push(u, v);
+          vertexCount++;
+        }
+        for (let i = 0; i < bIdx.count; i++) {
+          indices.push(startV + bIdx.getX(i));
+        }
+      }
+
+      const branchScale = 0.62;
+      const tiltAngle = Math.PI / 5;
+
+      function grow(parentMat, depth) {
+        emitTransformedBox(parentMat);
+        if (depth === 0) return;
+
+        const dirs = [
+          new THREE.Vector3(0, 0, -1),
+          new THREE.Vector3(0, 0,  1),
+          new THREE.Vector3( 1, 0, 0),
+          new THREE.Vector3(-1, 0, 0)
+        ];
+        const offsets = [
+          new THREE.Vector3( 0.28, 0.5, 0),
+          new THREE.Vector3(-0.28, 0.5, 0),
+          new THREE.Vector3(0, 0.5,  0.28),
+          new THREE.Vector3(0, 0.5, -0.28)
+        ];
+
+        for (let i = 0; i < 4; i++) {
+          const m = parentMat.clone();
+          const t1 = new THREE.Matrix4().makeTranslation(offsets[i].x, offsets[i].y, offsets[i].z);
+          const rot = new THREE.Matrix4().makeRotationAxis(dirs[i], tiltAngle);
+          const sc = new THREE.Matrix4().makeScale(branchScale, branchScale, branchScale);
+          const t2 = new THREE.Matrix4().makeTranslation(0, 0.5, 0);
+          m.multiply(t1).multiply(rot).multiply(sc).multiply(t2);
+          grow(m, depth - 1);
+        }
+      }
+
+      const rootMat = new THREE.Matrix4()
+        .makeTranslation(0, -0.45, 0)
+        .multiply(new THREE.Matrix4().makeScale(0.36, 0.42, 0.36));
+      grow(rootMat, n);
+      unitBox.dispose();
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.setIndex(indices);
+      geom.computeBoundingSphere();
+      return geom;
+    }
+
+    // 8) 3次元ヒルベルト空間充填管
+    function buildHilbert3DGeometry(n) {
+      if (n === 0) {
+        const positions = [], normals = [], uvs = [], indices = [];
+        const emitBox = createBoxEmitter(positions, normals, uvs, indices);
+        emitBox(0, 0, 0, 1, 1, 1, 63);
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geom.setIndex(indices);
+        return geom;
+      }
+
+      const pts = [];
+      function hilbert(x, y, z, xi, xj, xk, yi, yj, yk, zi, zj, zk, depth) {
+        if (depth === 0) {
+          pts.push([
+            x + (xi + yi + zi) * 0.5,
+            y + (xj + yj + zj) * 0.5,
+            z + (xk + yk + zk) * 0.5
+          ]);
+          return;
+        }
+        const h = 0.5;
+        hilbert(x, y, z, yi*h, yj*h, yk*h, zi*h, zj*h, zk*h, xi*h, xj*h, xk*h, depth - 1);
+        hilbert(x + xi*h, y + xj*h, z + xk*h, zi*h, zj*h, zk*h, xi*h, xj*h, xk*h, yi*h, yj*h, yk*h, depth - 1);
+        hilbert(x + (xi+yi)*h, y + (xj+yj)*h, z + (xk+yk)*h, zi*h, zj*h, zk*h, xi*h, xj*h, xk*h, yi*h, yj*h, yk*h, depth - 1);
+        hilbert(x + yi*h, y + yj*h, z + yk*h, -xi*h, -xj*h, -xk*h, -yi*h, -yj*h, -yk*h, zi*h, zj*h, zk*h, depth - 1);
+        hilbert(x + (yi+zi)*h, y + (yj+zj)*h, z + (yk+zk)*h, -xi*h, -xj*h, -xk*h, -yi*h, -yj*h, -yk*h, zi*h, zj*h, zk*h, depth - 1);
+        hilbert(x + (xi+yi+zi)*h, y + (xj+yj+zj)*h, z + (xk+yk+zk)*h, -zi*h, -zj*h, -zk*h, xi*h, xj*h, xk*h, -yi*h, -yj*h, -yk*h, depth - 1);
+        hilbert(x + (xi+zi)*h, y + (xj+zj)*h, z + (xk+zk)*h, -zi*h, -zj*h, -zk*h, xi*h, xj*h, xk*h, -yi*h, -yj*h, -yk*h, depth - 1);
+        hilbert(x + zi*h, y + zj*h, z + zk*h, yi*h, yj*h, yk*h, -zi*h, -zj*h, -zk*h, -xi*h, -xj*h, -xk*h, depth - 1);
+      }
+
+      hilbert(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, n);
+
+      const gridDim = 1 << n;
+      const cellSize = 1.0 / gridDim;
+      const r = cellSize * 0.28;
+
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+      const emitBox = createBoxEmitter(positions, normals, uvs, indices);
+
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        emitBox(p[0] - r, p[1] - r, p[2] - r, p[0] + r, p[1] + r, p[2] + r, 63);
+        if (i + 1 < pts.length) {
+          const q = pts[i + 1];
+          const x0 = Math.min(p[0], q[0]) - r;
+          const x1 = Math.max(p[0], q[0]) + r;
+          const y0 = Math.min(p[1], q[1]) - r;
+          const y1 = Math.max(p[1], q[1]) + r;
+          const z0 = Math.min(p[2], q[2]) - r;
+          const z1 = Math.max(p[2], q[2]) + r;
+          emitBox(x0, y0, z0, x1, y1, z1, 63);
+        }
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geom.setIndex(indices);
+      geom.computeBoundingSphere();
+      return geom;
+    }
+
+    let fractalMesh = null;
+    let currentShapeKey = 'checker4';
+    let currentN = 2;
+
+    const nButtons = document.querySelectorAll('#nButtons button');
+
+    function syncNButtons() {
+      nButtons.forEach((btn) => {
+        const val = Number(btn.dataset.n);
+        btn.classList.toggle('active', val === currentN);
+      });
+    }
+
+    function rebuildFractal() {
+      const cfg = SHAPES[currentShapeKey];
+      currentN = Math.max(0, Math.min(4, currentN));
+      syncNButtons();
+
+      if (fractalMesh) {
+        scene.remove(fractalMesh);
+        fractalMesh.geometry.dispose();
+      }
+
+      let geom;
+      if (cfg.kind === 'voxel3d') {
+        geom = buildVoxelFractalGeometry(cfg, currentN);
+      } else if (cfg.kind === 'jerusalem3d') {
+        geom = buildJerusalemGeometry(currentN);
+      } else if (cfg.kind === 'greekcross3d') {
+        geom = buildGreekCross3DGeometry(currentN);
+      } else if (cfg.kind === 'tetra3d') {
+        geom = buildSierpinski3DGeometry(currentN);
+      } else if (cfg.kind === 'icosa3d') {
+        geom = buildIcosa3DGeometry(currentN);
+      } else if (cfg.kind === 'dodeca3d') {
+        geom = buildDodeca3DGeometry(currentN);
+      } else if (cfg.kind === 'pythagoras3d') {
+        geom = buildPythagoras3DGeometry(currentN);
+      } else if (cfg.kind === 'hilbert3d') {
+        geom = buildHilbert3DGeometry(currentN);
+      }
+
+      fractalMesh = new THREE.Mesh(geom, material);
+      scene.add(fractalMesh);
+
+      document.getElementById('dimBadge').textContent = cfg.dimText;
+      document.getElementById('nLabel').textContent = `n = ${currentN}`;
+    }
+
+    rebuildFractal();
+
+    // --- 4. 画像アップロード ---
+    document.getElementById('imageInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          const targetSize = Math.min(1024, minSide);
+
+          const offscreen = document.createElement('canvas');
+          offscreen.width = targetSize;
+          offscreen.height = targetSize;
+          const ctx = offscreen.getContext('2d');
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, targetSize, targetSize);
+
+          const newTex = new THREE.CanvasTexture(offscreen);
+          newTex.colorSpace = THREE.SRGBColorSpace;
+          newTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+          if (currentTexture) currentTexture.dispose();
+          currentTexture = newTex;
+          material.map = currentTexture;
+          material.needsUpdate = true;
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // --- 5. UI表示非表示切替 ---
+    const toggleUiBtn = document.getElementById('toggleUiBtn');
+    let uiHidden = false;
+
+    function setUiHidden(hidden) {
+      uiHidden = hidden;
+      document.body.classList.toggle('ui-hidden', uiHidden);
+      toggleUiBtn.textContent = uiHidden ? 'UIを表示' : 'UIを隠す';
+    }
+
+    toggleUiBtn.addEventListener('click', () => {
+      setUiHidden(!uiHidden);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H') {
+        setUiHidden(!uiHidden);
+      }
+    });
+
+    // --- 6. UIイベント ---
+    document.getElementById('shapeSelect').addEventListener('change', (e) => {
+      currentShapeKey = e.target.value;
+      rebuildFractal();
+    });
+
+    nButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentN = Number(btn.dataset.n);
+        rebuildFractal();
+      });
+    });
+
+    let autoRotate = true;
+    const rotateBtn = document.getElementById('rotateBtn');
+    rotateBtn.addEventListener('click', () => {
+      autoRotate = !autoRotate;
+      rotateBtn.textContent = `自動回転: ${autoRotate ? 'ON' : 'OFF'}`;
+      rotateBtn.classList.toggle('active', autoRotate);
+    });
+
+    document.getElementById('resetCamBtn').addEventListener('click', () => {
+      camera.position.set(1.65, 1.35, 1.85);
+      controls.target.set(0, 0, 0);
+      controls.update();
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      renderer.render(scene, camera);
+      const link = document.createElement('a');
+      link.download = `2.5d-actor-${currentShapeKey}-n${currentN}.png`;
+      link.href = renderer.domElement.toDataURL('image/png');
+      link.click();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // --- 7. アニメーションループ ---
+    let prevTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = (now - prevTime) / 1000;
+      prevTime = now;
+
+      if (autoRotate && fractalMesh) {
+        fractalMesh.rotation.y += dt * 0.16;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
